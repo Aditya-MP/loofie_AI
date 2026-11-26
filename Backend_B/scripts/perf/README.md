@@ -39,6 +39,37 @@ java scripts/perf/LoadTest.java <rps> <seconds> jobs.txt [listShare, default 0.2
 **Caveat:** on a laptop the app, the database and the load generator share one machine. Results are a lower
 bound for the engine and not a capacity number for production; the real test runs on production-like hosting.
 
+**Windows power mode (found 2026-11-27): set Settings → System → Power & battery → Power mode = Best performance
+before any run.** On Balanced, Windows throttles the windowless app, load generator and Postgres on this hybrid CPU
+(i5-13450HX): CPU ~30% but 15-84 threads waiting for a core, realistic mix at 500 rps p95 10 s instead of 5 ms, and the
+2026-11-18 code failed the same way. This is the "intermittent database stall" of F1 round C, F7 and F9. Check it:
+registry `HKLM:\SYSTEM\CurrentControlSet\Control\Power\User\PowerSchemes` `ActiveOverlayAcPowerScheme` must be
+`ded574b5-45a0-4f42-8737-46345c09c238`. Then run the **baseline** first, `LoadTest.java 500 60 jobs.txt 0.02` → p95 ≈ 5 ms;
+if not, stop: the machine is not fit, do not tune code.
+
+**Seed order:** every seed tags its sessions `perf-seed` and `auth-seed.sql` deletes them all first. Run auth-seed +
+`AuthLoadTest` before (or re-run) `brand-seed`, `creator-seed`, `deletion-seed`. Phone prefixes must stay distinct:
+creator 90, ops 93, auth 94, swap 95, AuthLoadTest signups 96, e2e 97/98.
+
+**Results 2026-11-27 (all ten, Best performance, after warm-up, 0 errors everywhere):**
+
+| Test | Measured | Gate |
+|---|---|---|
+| `LoadTest` realistic mix (2% lists) | 500 rps p95 5 ms; 1,000 rps p95 4 ms | PASS |
+| `LoadTest` heavy mix (25% lists), 200 rps | all p95 28 ms; **ops job list alone p95 51-63 ms** | PASS (300 ms); list just over the 50 ms read rule |
+| `RefundLoadTest` 50 rps × 3,000 | request p95 6 ms, approve p95 7 ms | PASS |
+| `F6LoadTest` 100 rps × 5,000 (whole flow) | every phase p95 3-6 ms | PASS |
+| `DraftLoadTest endpoints` 100 rps × 1,000 | submit 5, review 8, screens 3 ms | PASS |
+| `DraftLoadTest processing` 20 × 60 s 43 MB videos | 20/20 READY, 5.0 s each; screens p95 3 ms while transcoding | PASS (failed 2026-11-18) |
+| `SwapLoadTest` 100 rps × 2,400 | offer 4, view 3, approve 5 ms | PASS (unproven before) |
+| `OpsLoadTest` 100 rps × 3,000 | search 12, overview 1 (p99 208: 30 s refresh), payouts 3, time log 3 ms | PASS |
+| `BrandLoadTest` inbox 500 rps, ship 300 rps | session adds 0 ms; ship p95 4 ms | PASS |
+| `AuthLoadTest` 500 rps; OTP 50 rps × 1,500 | login adds 0 ms; send 5, verify 4, signup 5 ms | PASS |
+| `CreatorLoadTest` 300 rps reads; 100 rps polls | read p95 1 ms; poll adds 3 ms | PASS |
+| `DeletionLoadTest` 2 × 600 at 20/s | p95 10 ms, all 204; 0 live sessions left | PASS |
+
+Still laptop numbers (one machine for everything): the real gate is on production-like hosting.
+
 **Gotcha found while writing this:** after a bulk load, run `ANALYZE` before inserting rows with foreign keys
 into it. Otherwise the foreign-key checks are planned as if the table were empty and every insert scans it
 (the first attempt took over 20 minutes for 1M rows instead of about 1).

@@ -12,6 +12,8 @@ AWS Pricing Calculator before committing.
 Checked on 2026-11-19: a 1080x1920 test video became a watermarked 720x1280 H.264 + AAC preview inside the image,
 as the non-root user, with the exact filter the app uses. The app started in about 6 s and readiness answered 200.
 SIGTERM gave a graceful shutdown (exit 143 is the normal code for a stop by signal).
+Re-checked on 2026-11-26 with the F9/F10 code (image rebuilt): same three results (preview 720x1280 H.264 + AAC as
+user `core` under `nice`; readiness 200 in 8 s; graceful shutdown, exit 143).
 
 The distribution's ffmpeg includes libx264, which is GPL. It runs on our servers and is never given to users; the
 lawyer confirms that position.
