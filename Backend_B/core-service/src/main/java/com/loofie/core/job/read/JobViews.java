@@ -75,10 +75,13 @@ public final class JobViews {
      * @param autoStartAt      production starts on its own here (24 h after courier proof) unless something is reported
      * @param productionDueAt  the running production deadline
      * @param productionPausedSeconds time left while a damage report has the clock stopped
+     * @param deliveryTo       G-X1: where the product goes, masked to city, state and PIN (null: no address yet or a
+     *                         digital job). The full address is the brand's audited reveal
      */
     public record DeliveryView(UUID jobId, JobStatus status, boolean digitalOnly, Instant shipBy, String issueType,
                                Instant answerBy, Instant autoStartAt, Instant productionDueAt,
-                               Long productionPausedSeconds, List<DeliveryShipment> shipments) {
+                               Long productionPausedSeconds, List<DeliveryShipment> shipments,
+                               com.loofie.core.job.domain.DeliveryAddressGate.Masked deliveryTo) {
     }
 
     /** @param productionPausedSeconds production time left while a damage report after receipt has the clock stopped */

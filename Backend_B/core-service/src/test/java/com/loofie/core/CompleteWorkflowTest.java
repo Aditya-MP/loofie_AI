@@ -68,6 +68,7 @@ class CompleteWorkflowTest {
     @Autowired OpsOverviewService overview;
     @Autowired com.loofie.core.adrights.app.AdRightsService adRights;
     @Autowired com.loofie.core.adrights.app.AdRightsSweep adRightsSweep;
+    @Autowired com.loofie.core.address.app.AddressSweep addressSweep;
     @Autowired MutableClock clock;
 
     final UUID brandOrg = Ids.newId();
@@ -77,6 +78,11 @@ class CompleteWorkflowTest {
     final String[] lead = {"OPS_LEAD", UUID.randomUUID().toString(), null};
     final String[] otherLead = {"OPS_LEAD", UUID.randomUUID().toString(), null};
     final String city = "Flow" + UUID.randomUUID().toString().substring(0, 6);
+    static final Map<String, Object> ADDRESS_A = Map.of("recipientName", "Asha Rao", "phone", "98765 43210",
+            "line1", "12, 4th Cross, Koramangala", "city", "Bengaluru", "state", "KA", "pincode", "560034");
+    static final Map<String, Object> ADDRESS_B = Map.of("recipientName", "Bina Kulkarni", "phone", "+91 91234 56780",
+            "line1", "Flat 3B, Baner Road", "line2", "Near the bus depot", "city", "Pune", "state", "MH",
+            "pincode", "411045");
 
     @BeforeEach
     void freshClock() {
@@ -112,13 +118,28 @@ class CompleteWorkflowTest {
         // ---- F5 invitation: ops invites A, she is told and accepts.
         move(job, ops, Map.of("action", "INVITE", "creatorId", creatorA.toString(), "reason", "best fit"));
         assertThat(inbox(asA)).contains("JOB_INVITED");
+        // G-X1: A confirms where the product goes, with consent naming the brand, before she can accept.
+        assertThat(send(post("/api/core/jobs/{id}/transitions", job), asA, Map.of("action", "ACCEPT")).getStatus())
+                .as("no address yet").isEqualTo(422);
+        assertThat(send(put("/api/core/creator/jobs/{id}/delivery-address", job), asA,
+                Map.of("address", ADDRESS_A, "consent", false)).getStatus()).as("consent is required").isEqualTo(422);
+        JsonNode given = body(put("/api/core/creator/jobs/{id}/delivery-address", job), asA,
+                Map.of("address", ADDRESS_A, "saveForNext", true, "consent", true), 200);
+        assertThat(given.get("consentText").asString()).contains("will see this address to ship the product");
         move(job, asA, Map.of("action", "ACCEPT"));
         assertThat(status(job)).isEqualTo("CREATOR_ACCEPTED");
+        JsonNode screen = body(get("/api/core/jobs/{id}/delivery", job), member, null, 200);
+        assertThat(screen.get("deliveryTo").get("pincode").asString()).isEqualTo("560034");
+        assertThat(screen.toString()).as("the delivery screen is masked").doesNotContain("Koramangala");
+        assertThat(body(post("/api/core/brand/jobs/{id}/delivery-address/reveal", job), member, null, 200)
+                .get("address").get("line1").asString()).as("for the label, audited").contains("Koramangala");
 
         // ---- F6 delivery: the brand ships, A uploads a receipt photo and confirms; production starts.
         move(job, admin, Map.of("action", "MARK_SHIPPED", "courierCode", "DELHIVERY",
                 "trackingNumber", JobFixtures.trackingNumber()));
         assertThat(inbox(asA)).contains("PRODUCT_SHIPPED");
+        assertThat(send(post("/api/core/brand/jobs/{id}/delivery-address/reveal", job), member, null).getStatus())
+                .as("shipped: masked again").isEqualTo(422);
         move(job, asA, Map.of("action", "CONFIRM_RECEIVED", "photoRef", photo(job, asA)));
         assertThat(status(job)).isEqualTo("IN_PRODUCTION");
         assertThat(brandInbox()).contains("PRODUCTION_STARTED");
@@ -172,10 +193,19 @@ class CompleteWorkflowTest {
         assertThat(inbox(asB)).contains("JOB_INVITED");
 
         // B takes it from the start: accept, a fresh shipment, receipt, video, approval.
+        assertThat(jdbc.sql("SELECT wiped_at IS NOT NULL FROM job_delivery_addresses WHERE job_id = ? AND creator_id = ?")
+                .params(job, creatorA).query(Boolean.class).single()).as("A left: her address went with her").isTrue();
+        body(put("/api/core/creator/jobs/{id}/delivery-address", job), asB,
+                Map.of("address", ADDRESS_B, "consent", true), 200);
         move(job, asB, Map.of("action", "ACCEPT"));
+        assertThat(body(post("/api/core/brand/jobs/{id}/delivery-address/reveal", job), admin, null, 200)
+                .get("address").get("line1").asString()).contains("Baner");
         move(job, admin, Map.of("action", "MARK_SHIPPED", "courierCode", "DELHIVERY",
                 "trackingNumber", JobFixtures.trackingNumber()));
         move(job, asB, Map.of("action", "CONFIRM_RECEIVED", "photoRef", photo(job, asB)));
+        assertThat(jdbc.sql("SELECT wipe_after FROM job_delivery_addresses WHERE job_id = ? AND creator_id = ?")
+                .params(job, creatorB).query(java.time.OffsetDateTime.class).single().toInstant())
+                .as("G-X1: kept 30 days after receipt").isEqualTo(clock.instant().plus(Duration.ofDays(30)));
         submitVideo(job, asB);
         UUID third = currentDraft(job);
         body(post("/api/core/brand/jobs/{id}/draft/review", job), admin, review(third, "APPROVE", Map.of(), null), 200);
@@ -298,6 +328,19 @@ class CompleteWorkflowTest {
                 .asBoolean()).isTrue();
         assertThat(body(get("/api/core/creator/ad-rights"), asB, null, 200).get("items").get(0).get("status")
                 .asString()).isEqualTo("ENDED");
+
+        // ---- G-X1: well past 30 days after receipt the sweep wipes B's copy; no address ever left its table.
+        while (addressSweep.runOnce() > 0) {
+            // other tests' copies may come first
+        }
+        assertThat(jdbc.sql("SELECT wiped_at IS NOT NULL FROM job_delivery_addresses WHERE job_id = ? AND creator_id = ?")
+                .params(job, creatorB).query(Boolean.class).single()).isTrue();
+        for (String table : List.of("notifications", "outbox", "job_events", "audit_log", "job_delivery_addresses")) {
+            assertThat(jdbc.sql("SELECT count(*) FROM " + table + " t WHERE t::text ~ 'Koramangala|Baner Road|9876543210|9123456780'")
+                    .query(Long.class).single()).as("no address or phone in " + table).isZero();
+        }
+        assertThat(body(get("/api/core/creator/address"), asA, null, 200).get("line1").asString())
+                .as("A's saved address for next time").contains("Koramangala");
     }
 
     // ------------------------------------------------------------------ helpers

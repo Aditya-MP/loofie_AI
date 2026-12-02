@@ -26,9 +26,11 @@ public class JobFacts {
      * @param activeCreatorId the creator currently on the job, or null
      * @param reviewDueAt     when the brand's review window ends (IN_REVIEW only)
      * @param creatorFeePaise the creator's fee for this job (F13 prices rights extensions from it)
+     * @param digitalOnly     no product to ship (G-X1: no delivery address needed)
      */
     public record Facts(UUID jobId, JobStatus status, UUID brandOrgId, UUID activeCreatorId, long version,
-                        boolean freeRevisionUsed, Instant reviewDueAt, Instant productionDueAt, long creatorFeePaise) {
+                        boolean freeRevisionUsed, Instant reviewDueAt, Instant productionDueAt, long creatorFeePaise,
+                        boolean digitalOnly) {
     }
 
     private final JobRepository jobs;
@@ -63,6 +65,6 @@ public class JobFacts {
         UUID creator = assignments.findByJobIdAndStatus(j.getId(), Assignment.Status.ACTIVE)
                 .map(Assignment::getCreatorId).orElse(null);
         return new Facts(j.getId(), j.getStatus(), j.getBrandOrgId(), creator, j.getVersion(), j.isFreeRevisionUsed(),
-                j.getReviewDueAt(), j.getProductionDueAt(), j.getCreatorFeePaise());
+                j.getReviewDueAt(), j.getProductionDueAt(), j.getCreatorFeePaise(), j.isDigitalOnly());
     }
 }

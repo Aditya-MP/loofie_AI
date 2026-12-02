@@ -76,6 +76,7 @@ public class JobTransitionService {
     private final CreatorRoster roster;
     private final DisputeNotices disputeNotices;
     private final PayoutHoldRepository payoutHolds;
+    private final com.loofie.core.job.domain.DeliveryAddressGate addresses;
     private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(JobTransitionService.class);
     /** {@code loofie.deadlines.review-working-days}: empty = 120 calendar hours (today); 5 = DECISIONS.md, once signed off. */
     private Integer reviewWorkingDays;
@@ -93,7 +94,9 @@ public class JobTransitionService {
                                 CourierRepository couriers, TrackingNumberRepository trackingNumbers,
                                 JobReadRepository reads, DeliveryNotices deliveryNotices,
                                 CreatorEligibility eligibility, DraftGate drafts, SwapOfferRepository swapOffers,
-                                CreatorRoster roster, DisputeNotices disputeNotices, PayoutHoldRepository payoutHolds) {
+                                CreatorRoster roster, DisputeNotices disputeNotices, PayoutHoldRepository payoutHolds,
+                                com.loofie.core.job.domain.DeliveryAddressGate addresses) {
+        this.addresses = addresses;
         this.payoutHolds = payoutHolds;
         this.swapOffers = swapOffers;
         this.roster = roster;
@@ -241,6 +244,11 @@ public class JobTransitionService {
             throw new TransitionGuardException("Complete your profile (and make sure it is not paused) before "
                     + "accepting jobs");
         }
+        if (rule.action() == JobAction.ACCEPT && !job.isDigitalOnly() && actor.role() == ActorRole.CREATOR
+                && !addresses.confirmed(job.getId(), actor.userId())) {
+            // G-X1: the brand can ship the moment she accepts, so the address (with her consent) comes first.
+            throw new TransitionGuardException("Confirm your delivery address for this job first");
+        }
         ReasonCode reasonCode = reasonCodeFor(job, rule, details);
         boolean correction = rule.action() == JobAction.OPS_CORRECT_REASON;
         Map<String, Object> correctionFacts = new LinkedHashMap<>();
@@ -295,6 +303,11 @@ public class JobTransitionService {
         }
         if (APPROVALS.contains(rule.action())) {
             drafts.approved(job.getId(), now);
+        }
+        if (rule.to() == JobStatus.PRODUCT_RECEIVED) {
+            addresses.productReceived(job.getId(), now); // G-X1: the address goes 30 days after receipt
+        } else if (rule.to().isTerminal()) {
+            addresses.jobEnded(job.getId(), now);
         }
         if (correction) {
             // A correction changes the record, never the job: state and every clock stay exactly as they were.
@@ -801,6 +814,7 @@ public class JobTransitionService {
                 active.ifPresent(a -> {
                     a.close(rule.action().name(), now);
                     assignments.save(a);
+                    addresses.creatorLeft(job.getId(), a.getCreatorId(), now); // G-X1: her address goes with her
                 });
                 return active.orElse(null);
             }

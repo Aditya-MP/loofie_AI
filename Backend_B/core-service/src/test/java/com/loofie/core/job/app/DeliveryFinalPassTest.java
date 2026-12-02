@@ -40,6 +40,7 @@ import com.loofie.core.support.TestSupportConfig;
 class DeliveryFinalPassTest {
 
     @Autowired JobTransitionService engine;
+    @Autowired com.loofie.core.support.JobFixtures fixtures;
     @Autowired OrderSubmissionService orders;
     @Autowired JobRepository jobs;
     @Autowired CourierService couriers;
@@ -328,6 +329,7 @@ class DeliveryFinalPassTest {
                 .getFirst();
         engine.transition(jobId, JobAction.PAYMENT_CONFIRMED, Actor.system(), null);
         engine.transition(TransitionCommand.of(jobId, JobAction.INVITE, ops, "fit").withCreator(creator));
+        fixtures.confirmAddress(jobId, creator); // G-X1
         engine.transition(jobId, JobAction.ACCEPT, Actor.creator(creator), null);
         return jobId;
     }

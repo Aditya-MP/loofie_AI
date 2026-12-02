@@ -107,6 +107,7 @@ class DeadlineWorkerTest {
     @Test
     void brandIsRemindedToShipAndEveryoneIsToldWhenItIsLate() {
         Seeded seeded = fixtures.jobIn(JobStatus.CREATOR_INVITED);
+        fixtures.confirmAddress(seeded.jobId(), seeded.creatorId()); // G-X1
         engine.transition(seeded.jobId(), JobAction.ACCEPT, Actor.creator(seeded.creatorId()), null);
         Job accepted = job(seeded.jobId());
 
@@ -252,6 +253,7 @@ class DeadlineWorkerTest {
     @Test
     void everyNoticeIsAlsoWrittenToTheEventLog() {
         Seeded seeded = fixtures.jobIn(JobStatus.CREATOR_INVITED);
+        fixtures.confirmAddress(seeded.jobId(), seeded.creatorId()); // G-X1
         engine.transition(seeded.jobId(), JobAction.ACCEPT, Actor.creator(seeded.creatorId()), null);
         clock.set(job(seeded.jobId()).getShipReminderAt());
         drain();

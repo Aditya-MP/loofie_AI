@@ -297,6 +297,7 @@ class ProductDeliveryTest {
         UUID jobId = orders.submit(brandOrg, brand, List.of(new Pick(false, 15_000_00L, false))).jobIds().getFirst();
         engine.transition(jobId, JobAction.PAYMENT_CONFIRMED, Actor.system(), null);
         engine.transition(TransitionCommand.of(jobId, JobAction.INVITE, ops, "best fit").withCreator(creatorId));
+        fixtures.confirmAddress(jobId, creatorId); // G-X1
         engine.transition(jobId, JobAction.ACCEPT, creator, null);
         return jobId;
     }

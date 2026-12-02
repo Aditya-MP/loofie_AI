@@ -32,7 +32,9 @@ lawyer confirms that position.
 ## Environment variables (ask 2)
 
 Required (the app refuses to start without them): `CORE_DB_URL` (with `sslmode=require`), `CORE_DB_USER`,
-`CORE_DB_PASSWORD`, `LOOFIE_OTP_PEPPER`, `LOOFIE_TOTP_KEY`, `LOOFIE_APP_ORIGINS`. Also: `AI_FEEDBACK_URL` and
+`CORE_DB_PASSWORD`, `LOOFIE_OTP_PEPPER`, `LOOFIE_TOTP_KEY`, `LOOFIE_ADDRESS_KEY` (G-X1: base64 of exactly 32 random
+bytes; seals creator delivery addresses; losing it makes them unreadable, see `docs/ops/delivery-addresses.md`),
+`LOOFIE_APP_ORIGINS`. Also: `LOOFIE_ADDRESS_KEY_ID` (default `k1`), `AI_FEEDBACK_URL` and
 `AI_FEEDBACK_API_KEY` (https only; without them events wait in the outbox), the storage settings, and
 `LOOFIE_BOOTSTRAP_FOUNDER_EMAIL` for the first start only. Generate the pepper and the TOTP key as long random
 values; never reuse the development ones.

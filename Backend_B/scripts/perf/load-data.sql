@@ -12,6 +12,8 @@ TRUNCATE job_briefs, job_drafts, draft_reviews, job_ratings, job_swap_offers, jo
 ALTER TABLE ops_time_entries DISABLE TRIGGER ops_time_entries_no_truncate;
 TRUNCATE ops_time_entries;
 ALTER TABLE ops_time_entries ENABLE TRIGGER ops_time_entries_no_truncate;
+-- G-X1 delivery addresses (job copies reference jobs).
+TRUNCATE job_delivery_addresses;
 -- F13 ad rights (ad_rights_periods is append-only: same lifted guard).
 ALTER TABLE ad_rights_periods DISABLE TRIGGER ad_rights_periods_no_truncate;
 TRUNCATE ad_rights_periods, ad_rights_extensions, job_ad_rights;

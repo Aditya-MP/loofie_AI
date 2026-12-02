@@ -64,6 +64,8 @@ class JobTransitionServiceTest {
         engine.transition(TransitionCommand.of(jobId, JobAction.INVITE, ops, "best fit for brief").withCreator(creator));
         assertThat(job(jobId).getAcceptDueAt()).isEqualTo(clock.instant().plus(JobDeadlines.ACCEPT_WINDOW));
 
+        fixtures.confirmAddress(jobId, creator); // G-X1
+
         engine.transition(jobId, JobAction.ACCEPT, creatorActor, null);
         assertThat(job(jobId).getAcceptDueAt()).isNull();
 
@@ -112,6 +114,8 @@ class JobTransitionServiceTest {
         engine.transition(jobId, JobAction.PAYMENT_CONFIRMED, Actor.system(), null);
         engine.transition(TransitionCommand.of(jobId, JobAction.INVITE, ops, "invite").withCreator(creator));
 
+        fixtures.confirmAddress(jobId, creator); // G-X1 (harmless on a digital job)
+
         TransitionResult accepted = engine.transition(jobId, JobAction.ACCEPT, Actor.creator(creator), null);
 
         assertThat(accepted.to()).isEqualTo(JobStatus.IN_PRODUCTION);
@@ -129,6 +133,8 @@ class JobTransitionServiceTest {
         UUID jobId = submitOneJob(false);
         engine.transition(jobId, JobAction.PAYMENT_CONFIRMED, Actor.system(), null);
         engine.transition(TransitionCommand.of(jobId, JobAction.INVITE, ops, "invite").withCreator(creator));
+
+        fixtures.confirmAddress(jobId, creator); // G-X1 (harmless on a digital job)
 
         TransitionResult accepted = engine.transition(jobId, JobAction.ACCEPT, Actor.creator(creator), null);
 

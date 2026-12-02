@@ -61,6 +61,19 @@ public class JobFixtures {
                         + "AND status = 'PREVIEWING'").param(jobId).update();
     }
 
+    /**
+     * G-X1: the creator confirmed a delivery address for this job (what ACCEPT on a physical job needs). The sealed
+     * part is placeholder bytes: tests that read the address back go through AddressService instead.
+     */
+    public void confirmAddress(UUID jobId, UUID creatorId) {
+        jdbc.sql("""
+                INSERT INTO job_delivery_addresses (job_id, creator_id, brand_org_id, sealed, key_id, city, state_code,
+                    pincode, consent_version, consented_at, updated_at)
+                SELECT id, ?, brand_org_id, '\\x00'::bytea, 'test', 'Pune', 'MH', '411001', 'test', now(), now()
+                FROM jobs WHERE id = ?
+                ON CONFLICT (job_id, creator_id) DO NOTHING""").params(creatorId, jobId).update();
+    }
+
     public Seeded jobIn(JobStatus status) {
         return jobIn(status, false, false);
     }

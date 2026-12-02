@@ -64,6 +64,7 @@ class CreatorGateTest {
         jdbc.sql("UPDATE creator_profiles SET review_status = 'APPROVED' WHERE user_id = :id").param("id", creator)
                 .update();
         assertThat(directory.bookable(creator)).isTrue();
+        fixtures.confirmAddress(job1, creator); // G-X1
         engine.transition(job1, JobAction.ACCEPT, Actor.creator(creator), null);
         assertThat(fixtures.status(job1)).isEqualTo("CREATOR_ACCEPTED");
 

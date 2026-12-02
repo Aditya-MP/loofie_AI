@@ -139,6 +139,15 @@ loofie:
     # Stored on each order when the brand pays (DECISIONS.md section 4). Basis points: 1500 = 15%.
     loofie-fee-bp: 1500
     gst-bp: 1800
+  privacy:
+    # G-X1 delivery addresses (docs/features/g-x1-creator-address-plan.md): street, name and phone are sealed with
+    # AES-256-GCM. Production does not start without the key (base64 of 32 bytes).
+    address-key: ${LOOFIE_ADDRESS_KEY:}
+    address-key-id: ${LOOFIE_ADDRESS_KEY_ID:k1}
+    dev-secrets: false
+    keep-after-receipt: 30d     # decision 4: the job copy is wiped 30 days after the product arrives
+    interval: 30m               # wipe sweep; runs with the other clocks (loofie.timers.enabled)
+    batch-size: 500
   ad-rights:
     # F13 (docs/features/f13-partnership-ad-code-plan.md). Extension price is a pilot [TEST]: change it here.
     extension-percent-per-30-days: 30  # creator's share of an extension: % of her job fee per 30 days (G-B10)

@@ -67,6 +67,13 @@ public class JobQueryService {
     private final Duration queueWait;
     private final Duration statementTimeout;
     private final MeterRegistry meters;
+    private com.loofie.core.job.domain.DeliveryAddressGate addresses;
+
+    /** G-X1: the masked delivery address on the delivery screen (absent in hand-built test instances). */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setAddresses(com.loofie.core.job.domain.DeliveryAddressGate addresses) {
+        this.addresses = addresses;
+    }
 
     public JobQueryService(JobReadRepository repo, Clock clock, PlatformTransactionManager txManager,
                            MeterRegistry meters,
@@ -146,7 +153,9 @@ public class JobQueryService {
             Map<String, Instant> d = row.deadlines();
             return new DeliveryView(row.id(), row.status(), row.digitalOnly(), d.get("ship_due_at"),
                     row.deliveryIssueType(), d.get("issue_response_due_at"), d.get("auto_start_at"),
-                    d.get("production_due_at"), row.productionPausedSeconds(), repo.currentCreatorShipments(jobId));
+                    d.get("production_due_at"), row.productionPausedSeconds(), repo.currentCreatorShipments(jobId),
+                    addresses == null || row.digitalOnly() ? null
+                            : addresses.masked(jobId, row.activeCreatorId()).orElse(null));
         });
     }
 

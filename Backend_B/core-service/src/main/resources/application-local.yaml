@@ -8,6 +8,8 @@ loofie:
   ai-feedback:
     # Backend A on this machine (`uv run loofie serve` or `uv run loofie mock`). Set AI_FEEDBACK_API_KEY to send.
     base-url: ${AI_FEEDBACK_URL:http://localhost:8100}
+  privacy:
+    dev-secrets: true           # G-X1: public dev key for delivery addresses when LOOFIE_ADDRESS_KEY is not set
   identity:
     sender: log                 # codes are written to the log, not sent
     dev-secrets: true           # public dev keys when LOOFIE_OTP_PEPPER / LOOFIE_TOTP_KEY are not set

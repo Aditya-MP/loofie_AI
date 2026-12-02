@@ -307,6 +307,7 @@ class OpsJobApiTest {
     @Test
     void aPassedReminderIsNotOverdueButAMissedShippingDeadlineIs() throws Exception {
         Seeded job = fixtures.jobIn(JobStatus.CREATOR_INVITED);
+        fixtures.confirmAddress(job.jobId(), job.creatorId()); // G-X1
         engine.transition(job.jobId(), JobAction.ACCEPT, Actor.creator(job.creatorId()), null);
         var accepted = jobRepo.findById(job.jobId()).orElseThrow();
 

@@ -171,6 +171,23 @@ public class FullFlowCheck {
         check("creator cannot open the ops missing-code queue (403)",
                 creator2.get("/api/core/ops/ad-rights/missing-codes").status() == 403);
 
+        section("2d. G-X1 delivery address with a real creator session");
+        String home = "{\"recipientName\":\"E2E Creator\",\"phone\":\"9812345678\",\"line1\":\"1 Test Lane, Aundh\","
+                + "\"city\":\"Pune\",\"state\":\"MH\",\"pincode\":\"411007\"}";
+        check("saving an address without CSRF is refused (403)",
+                creator2.call("PUT", "/api/core/creator/address", home, false).status() == 403);
+        Res savedAddr = creator2.call("PUT", "/api/core/creator/address", home, true);
+        check("saved address comes back tidied (+91 phone)", savedAddr.status() == 200
+                && "+919812345678".equals(savedAddr.str("phone")));
+        check("a bad PIN is refused (422)", creator2.call("PUT", "/api/core/creator/address",
+                home.replace("411007", "11007"), true).status() == 422);
+        check("confirming an address for a job she is not on is 404", creator2.call("PUT", "/api/core/creator/jobs/"
+                + noJob + "/delivery-address", "{\"useSaved\":true,\"consent\":true}", true).status() == 404);
+        check("creator cannot reveal a brand's delivery address (403)", creator2.post("/api/core/brand/jobs/" + noJob
+                + "/delivery-address/reveal", null).status() == 403);
+        check("creator cannot open the ops address view (403)", creator2.get("/api/core/ops/jobs/" + noJob
+                + "/delivery-address?reason=checking%20a%20parcel").status() == 403);
+
         section("3. Brand admin signup with email OTP, then company");
         Browser admin = new Browser("brand-admin");
         String ach = sendOtp(admin, "EMAIL", adminEmail);
@@ -234,6 +251,9 @@ public class FullFlowCheck {
         check("member can see the company", member.get("/api/core/brand/company").status() == 200);
         check("F13: another company's (or no) job's ad rights are 404 for a real member session",
                 member.get("/api/core/brand/jobs/" + java.util.UUID.randomUUID() + "/ad-rights").status() == 404);
+        check("G-X1: a member revealing an address on a job that is not theirs gets 404",
+                member.post("/api/core/brand/jobs/" + java.util.UUID.randomUUID() + "/delivery-address/reveal", null)
+                        .status() == 404);
         String extensionPath = "/api/core/brand/jobs/" + java.util.UUID.randomUUID() + "/ad-rights/extensions";
         check("F13: an extension without an Idempotency-Key is refused (428, money rule)",
                 member.post(extensionPath, "{\"days\":30}").status() == 428);

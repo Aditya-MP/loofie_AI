@@ -81,6 +81,10 @@ public class AuditLog {
     public static final String AD_RIGHTS_EXTENSION_REQUESTED = "AD_RIGHTS_EXTENSION_REQUESTED";
     public static final String AD_RIGHTS_EXTENSION_WITHDRAWN = "AD_RIGHTS_EXTENSION_WITHDRAWN";
     public static final String AD_RIGHTS_EXTENDED = "AD_RIGHTS_EXTENDED";
+    // G-X1 delivery address. The address itself is never written here.
+    public static final String DELIVERY_ADDRESS_CONSENTED = "DELIVERY_ADDRESS_CONSENTED";
+    public static final String ADDRESS_VIEWED = "ADDRESS_VIEWED";
+    public static final String ADDRESS_VIEWED_BY_OPS = "ADDRESS_VIEWED_BY_OPS";
 
     private final AuditRepository repo;
     private final JsonMapper json;

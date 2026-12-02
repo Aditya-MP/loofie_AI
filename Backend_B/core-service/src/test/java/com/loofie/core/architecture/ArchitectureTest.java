@@ -81,6 +81,13 @@ class ArchitectureTest {
             .should().dependOnClassesThat().resideInAPackage("com.loofie.core.adrights.infra..")
             .because("other features use AdRightsService; the code never leaves it unaudited");
 
+    /** G-X1: delivery addresses are reached through AddressService or the DeliveryAddressGate port only. */
+    @ArchTest
+    static final ArchRule noCrossFeatureAddressRepositoryAccess = noClasses()
+            .that().resideOutsideOfPackage("com.loofie.core.address..")
+            .should().dependOnClassesThat().resideInAPackage("com.loofie.core.address.infra..")
+            .because("an address is personal data: one package seals, opens, shows and wipes it");
+
     /** Layers point one way: api -> app -> domain, and infra serves app. Never backwards. */
     @ArchTest
     static final ArchRule infraDoesNotDependOnUpperLayers = noClasses()
