@@ -15,7 +15,7 @@ import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 
 /**
- * End-to-end check of F1 rounds A + B against a running app, the way the web app calls it: real cookies, CSRF header,
+ * End-to-end check of F1 rounds A + B (and the F13 ad-rights routes' session, CSRF and role rules) against a running app, the way the web app calls it: real cookies, CSRF header,
  * OTP codes read from the fake sender's log line. Every step prints PASS / FAIL; exit code 1 on any failure.
  *
  * Needs the app on the local profile (fake sender, dev secrets), its log written to {logFile}, and
@@ -42,11 +42,14 @@ public class FullFlowCheck {
                     .connectTimeout(Duration.ofSeconds(5)).build();
         }
 
-        Res call(String method, String path, String json, boolean sendCsrf) throws Exception {
+        Res call(String method, String path, String json, boolean sendCsrf, String... extraHeaders) throws Exception {
             HttpRequest.Builder b = HttpRequest.newBuilder(URI.create(BASE + path)).timeout(Duration.ofSeconds(15))
                     .header("Content-Type", "application/json")
                     .method(method, json == null ? HttpRequest.BodyPublishers.noBody()
                             : HttpRequest.BodyPublishers.ofString(json));
+            for (int i = 0; i + 1 < extraHeaders.length; i += 2) {
+                b.header(extraHeaders[i], extraHeaders[i + 1]);
+            }
             if (sendCsrf && csrf != null) {
                 b.header("X-CSRF-Token", csrf);
             }
@@ -154,6 +157,20 @@ public class FullFlowCheck {
                 && attached.body().contains("\"reviewStatus\":\"PENDING\"") && attached.body().contains("\"bookable\":false"));
         check("/me now says onboarding completed", creator2.get("/api/core/auth/me").bool("onboardingCompleted"));
 
+        section("2c. F13 ad rights with a real creator session (no job yet: no HTTP route creates orders)");
+        String noJob = java.util.UUID.randomUUID().toString();
+        Res licences = creator2.get("/api/core/creator/ad-rights");
+        check("creator's licence list works and is empty", licences.status() == 200
+                && licences.body().contains("\"items\":[]"));
+        check("pasting a code without CSRF is refused (403)", creator2.call("PUT", "/api/core/creator/jobs/" + noJob
+                + "/ad-rights/code", "{\"code\":\"PAC-E2E-123\"}", false).status() == 403);
+        check("a code for a job she has no licence on is 404", creator2.call("PUT", "/api/core/creator/jobs/" + noJob
+                + "/ad-rights/code", "{\"code\":\"PAC-E2E-123\"}", true).status() == 404);
+        check("creator cannot reveal a brand's code (403)", creator2.post("/api/core/brand/jobs/" + noJob
+                + "/ad-rights/code/reveal", null).status() == 403);
+        check("creator cannot open the ops missing-code queue (403)",
+                creator2.get("/api/core/ops/ad-rights/missing-codes").status() == 403);
+
         section("3. Brand admin signup with email OTP, then company");
         Browser admin = new Browser("brand-admin");
         String ach = sendOtp(admin, "EMAIL", adminEmail);
@@ -215,6 +232,13 @@ public class FullFlowCheck {
                 "{\"challengeId\":\"" + mch + "\",\"inviteToken\":\"" + token + "\",\"acceptTerms\":true,"
                         + "\"confirmAdult\":true}").status() >= 400);
         check("member can see the company", member.get("/api/core/brand/company").status() == 200);
+        check("F13: another company's (or no) job's ad rights are 404 for a real member session",
+                member.get("/api/core/brand/jobs/" + java.util.UUID.randomUUID() + "/ad-rights").status() == 404);
+        String extensionPath = "/api/core/brand/jobs/" + java.util.UUID.randomUUID() + "/ad-rights/extensions";
+        check("F13: an extension without an Idempotency-Key is refused (428, money rule)",
+                member.post(extensionPath, "{\"days\":30}").status() == 428);
+        check("F13: a member cannot ask for an extension (admin only, 403)", member.call("POST", extensionPath,
+                "{\"days\":30}", true, "Idempotency-Key", java.util.UUID.randomUUID().toString()).status() == 403);
         check("member cannot invite (403)", member.post("/api/core/brand/team/invites",
                 "{\"email\":\"x-" + run + "@e2e.test\",\"role\":\"BRAND_MEMBER\"}").status() == 403);
         check("member cannot edit the company (403)",

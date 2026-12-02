@@ -30,6 +30,11 @@ public class BrandDirectory implements BrandProfiles {
         return organizations.pickupState(brandOrgId);
     }
 
+    /** F13 (G-C9): the company's name, shown to the creator as who holds the licence to her video. */
+    public java.util.Optional<String> companyName(UUID brandOrgId) {
+        return organizations.find(brandOrgId).map(com.loofie.core.identity.domain.Organization::legalName);
+    }
+
     /** The company exists. A GSTIN is not needed: without one, invoices are B2C. */
     public boolean readyForBriefs(UUID brandOrgId) {
         return organizations.exists(brandOrgId);

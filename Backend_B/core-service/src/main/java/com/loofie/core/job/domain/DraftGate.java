@@ -21,4 +21,7 @@ public interface DraftGate {
 
     /** The brand approved (or auto-approval, or ops resolved a dispute as approved): retention and rating start. */
     void approved(UUID jobId, Instant at);
+
+    /** F13: the job's brief includes ad rights, so its creator must be willing to make partnership ads. */
+    boolean briefIncludesAdRights(UUID jobId);
 }

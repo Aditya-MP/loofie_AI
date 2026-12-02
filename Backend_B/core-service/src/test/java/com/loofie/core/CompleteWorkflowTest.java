@@ -50,7 +50,8 @@ import tools.jackson.databind.json.JsonMapper;
  *
  * <p>Job 1: paid → creator A invited → accepts → shipped → received → video → revision → second video → rejected →
  * dispute (A states her side) → ops replaces A → ops searches and offers creator B → brand approves → B accepts →
- * reshipped → received → video → approved → rated → master downloaded → payout held → released → paid → closed.
+ * reshipped → received → video → approved → rated → master downloaded → ad code pasted → code revealed → ad rights
+ * extended and paid → payout held → released → paid → closed → licence ending soon → ended → code removed.
  * Job 2 (same order): creator A declines → the 10-day window runs out → the refund is asked for → approved.
  */
 @IntegrationTest
@@ -65,6 +66,8 @@ class CompleteWorkflowTest {
     @Autowired DraftWorker worker;
     @Autowired DeadlineWorker timers;
     @Autowired OpsOverviewService overview;
+    @Autowired com.loofie.core.adrights.app.AdRightsService adRights;
+    @Autowired com.loofie.core.adrights.app.AdRightsSweep adRightsSweep;
     @Autowired MutableClock clock;
 
     final UUID brandOrg = Ids.newId();
@@ -97,6 +100,14 @@ class CompleteWorkflowTest {
             engine.transition(id, JobAction.PAYMENT_CONFIRMED, Actor.system(), null);
         }
         assertThat(status(job)).isEqualTo("PAID");
+        // The brief copy (F7 D1, from Backend A's brief): the usual checklist, and 60 days of ad rights (F13).
+        body(put("/api/core/ops/jobs/{id}/brief", job), ops, Map.of("checklist", List.of(
+                Map.of("key", "hook", "label", "Strong hook in the first 3 seconds"),
+                Map.of("key", "product", "label", "The product is shown clearly"),
+                Map.of("key", "key_points", "label", "Says the key points from the brief"),
+                Map.of("key", "cta", "label", "Ends with the call to action or code"),
+                Map.of("key", "disclosure", "label", "The paid partnership is disclosed")),
+                "minSeconds", 15, "maxSeconds", 90, "adRightsDays", 60, "reason", "from the signed brief"), 200);
 
         // ---- F5 invitation: ops invites A, she is told and accepts.
         move(job, ops, Map.of("action", "INVITE", "creatorId", creatorA.toString(), "reason", "best fit"));
@@ -174,6 +185,30 @@ class CompleteWorkflowTest {
         JsonNode master = body(post("/api/core/brand/jobs/{id}/draft/master", job), admin, null, 200);
         assertThat(master.get("url").asString()).contains("drafts/");
 
+        // ---- F13 ad rights: B (whose video was approved) is asked for the partnership ad code and pastes it; the
+        // brand reveals it (audited); the admin extends the licence by 30 days and checkout confirms the payment.
+        Instant approvedAt = clock.instant();
+        assertThat(inbox(asB)).contains("AD_CODE_REQUESTED");
+        assertThat(send(put("/api/core/creator/jobs/{id}/ad-rights/code", job), asA, Map.of("code", "PAC-NOTHERS"))
+                .getStatus()).as("A's video was not the one approved").isEqualTo(404);
+        body(put("/api/core/creator/jobs/{id}/ad-rights/code", job), asB, Map.of("code", "PAC-FLOW-1234"), 200);
+        assertThat(brandInbox()).contains("AD_CODE_SAVED");
+        assertThat(body(post("/api/core/brand/jobs/{id}/ad-rights/code/reveal", job), member, null, 200)
+                .get("code").asString()).isEqualTo("PAC-FLOW-1234");
+        JsonNode extension = body(post("/api/core/brand/jobs/{id}/ad-rights/extensions", job)
+                .header("Idempotency-Key", UUID.randomUUID().toString()), admin, Map.of("days", 30), 201);
+        assertThat(extension.get("creatorSharePaise").asLong()).as("30% of the Rs 7,500 fee").isEqualTo(225_000L);
+        adRights.extensionPaid(Actor.system(), UUID.fromString(extension.get("id").asString())); // checkout's fact
+        JsonNode licence = body(get("/api/core/creator/jobs/{id}/ad-rights", job), asB, null, 200);
+        Instant licenceEnd = approvedAt.plus(Duration.ofDays(90));
+        assertThat(Instant.parse(licence.get("endsAt").asString())).isEqualTo(licenceEnd);
+        assertThat(licence.get("periods")).hasSize(2);
+        assertThat(inbox(asB)).contains("AD_RIGHTS_EXTENDED");
+        assertThat(jdbc.sql("SELECT delete_after FROM job_drafts WHERE id = ?").param(third)
+                .query(java.time.OffsetDateTime.class).single().toInstant())
+                .as("F7 D9: the video is kept for the longer licence + 30 days")
+                .isEqualTo(licenceEnd.plus(Duration.ofDays(30)));
+
         // ---- F10 payout hold: ops holds, the payout cannot be queued, another lead releases, then it is paid.
         assertThat(send(post("/api/core/ops/jobs/{id}/payout-hold", job), lead,
                 Map.of("reason", "brand asked about usage rights")).getStatus()).isEqualTo(201);
@@ -245,9 +280,33 @@ class CompleteWorkflowTest {
             }
         }
         assertThat(reported).as("the 40 ops minutes are on the margin report").isTrue();
+
+        // ---- F13 reminders, after the job closed: 7 days before the end both sides are told; at the end the brand is told
+        // to stop new ads and the code can no longer be revealed; 30 days later the code is removed.
+        clock.set(licenceEnd.minus(Duration.ofDays(7)).plusSeconds(1));
+        sweepAdRights();
+        assertThat(brandInbox()).contains("AD_RIGHTS_EXPIRING");
+        assertThat(inbox(asB)).contains("AD_RIGHTS_EXPIRING");
+        clock.set(licenceEnd);
+        sweepAdRights();
+        assertThat(brandInbox()).contains("AD_RIGHTS_ENDED");
+        assertThat(send(post("/api/core/brand/jobs/{id}/ad-rights/code/reveal", job), member, null).getStatus())
+                .isEqualTo(422);
+        clock.set(licenceEnd.plus(Duration.ofDays(30)));
+        sweepAdRights();
+        assertThat(body(get("/api/core/brand/jobs/{id}/ad-rights", job), member, null, 200).get("codeRemoved")
+                .asBoolean()).isTrue();
+        assertThat(body(get("/api/core/creator/ad-rights"), asB, null, 200).get("items").get(0).get("status")
+                .asString()).isEqualTo("ENDED");
     }
 
     // ------------------------------------------------------------------ helpers
+
+    private void sweepAdRights() {
+        for (int i = 0; i < 100 && adRightsSweep.runOnce().didWork(); i++) {
+            // until nothing is due (other tests' licences may come first)
+        }
+    }
 
     private void submitVideo(UUID job, String[] creator) throws Exception {
         byte[] video = SampleVideos.good();

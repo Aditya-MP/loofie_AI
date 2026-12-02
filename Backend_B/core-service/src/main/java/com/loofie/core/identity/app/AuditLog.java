@@ -73,6 +73,14 @@ public class AuditLog {
     // F10
     public static final String PAYOUT_HOLD_PLACED = "PAYOUT_HOLD_PLACED";
     public static final String PAYOUT_HOLD_RELEASED = "PAYOUT_HOLD_RELEASED";
+    // F13 partnership ad code and ad rights. The code itself is never written here.
+    public static final String AD_CODE_SAVED = "AD_CODE_SAVED";
+    public static final String AD_CODE_REPLACED = "AD_CODE_REPLACED";
+    public static final String AD_CODE_SET_BY_OPS = "AD_CODE_SET_BY_OPS";
+    public static final String AD_CODE_REVEALED = "AD_CODE_REVEALED";
+    public static final String AD_RIGHTS_EXTENSION_REQUESTED = "AD_RIGHTS_EXTENSION_REQUESTED";
+    public static final String AD_RIGHTS_EXTENSION_WITHDRAWN = "AD_RIGHTS_EXTENSION_WITHDRAWN";
+    public static final String AD_RIGHTS_EXTENDED = "AD_RIGHTS_EXTENDED";
 
     private final AuditRepository repo;
     private final JsonMapper json;

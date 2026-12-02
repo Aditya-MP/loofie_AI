@@ -139,6 +139,15 @@ loofie:
     # Stored on each order when the brand pays (DECISIONS.md section 4). Basis points: 1500 = 15%.
     loofie-fee-bp: 1500
     gst-bp: 1800
+  ad-rights:
+    # F13 (docs/features/f13-partnership-ad-code-plan.md). Extension price is a pilot [TEST]: change it here.
+    extension-percent-per-30-days: 30  # creator's share of an extension: % of her job fee per 30 days (G-B10)
+    loofie-fee-percent: 15             # Loofie's fee on top of the creator's share, as for jobs
+    code-due-working-days: 2           # the creator pastes the code within this many working days of approval
+    expiry-notice: 7d                  # brand and creator are told this long before the licence ends
+    keep-code-after-end: 30d           # the code is removed this long after the end, with the videos (F7 D9)
+    interval: 10m                      # reminder sweep; runs with the other clocks (loofie.timers.enabled)
+    batch-size: 200
   deadlines:
     # Brand video review: empty = 120 calendar hours (Foundation v2, today); 5 = working days (DECISIONS.md).
     # Switch on only after the founder signs off the change.

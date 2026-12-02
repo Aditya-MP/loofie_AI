@@ -33,7 +33,7 @@ public class OpsOverviewService {
 
     public record Queues(long profilesToReview, long screenshotsToCheck, long disputes, long disputesOverdue,
                          long jobsWaitingForCreator, long openSwapOffers, long refundRequests, long payoutHolds,
-                         long parkedEvents) {
+                         long parkedEvents, long adCodesOverdue) {
     }
 
     public record Overview(Instant asOf, OpsJobStats.Jobs jobs, Queues queues, OpsJobStats.Performance last30Days,
@@ -46,12 +46,14 @@ public class OpsOverviewService {
     private final PayoutHoldService holds;
     private final OutboxAdmin outbox;
     private final OpsTimeService time;
+    private final com.loofie.core.adrights.app.AdRightsService adRights;
     private final Clock clock;
     private final Duration maxAge;
     private final AtomicReference<Overview> latest = new AtomicReference<>();
 
     public OpsOverviewService(OpsJobStats jobStats, OpsCreatorSearch creators, RefundService refunds,
-                              PayoutHoldService holds, OutboxAdmin outbox, OpsTimeService time, Clock clock,
+                              PayoutHoldService holds, OutboxAdmin outbox, OpsTimeService time,
+                              com.loofie.core.adrights.app.AdRightsService adRights, Clock clock,
                               @Value("${loofie.ops.overview-refresh:30s}") Duration maxAge) {
         this.jobStats = jobStats;
         this.creators = creators;
@@ -59,6 +61,7 @@ public class OpsOverviewService {
         this.holds = holds;
         this.outbox = outbox;
         this.time = time;
+        this.adRights = adRights;
         this.clock = clock;
         this.maxAge = maxAge;
     }
@@ -86,7 +89,7 @@ public class OpsOverviewService {
         OpsCreatorSearch.Queues c = creators.queues();
         Queues q = new Queues(c.profilesToReview(), c.screenshotsToCheck(), jobs.byStatus().getOrDefault("DISPUTED", 0L),
                 jobs.overdue().getOrDefault("DISPUTE_REVIEW", 0L), jobs.waitingForCreator(), jobs.openSwapOffers(),
-                refunds.openCount(), holds.openHolds(), outbox.parkedCount());
+                refunds.openCount(), holds.openHolds(), outbox.parkedCount(), adRights.overdueCodes());
         Instant since = now.minus(PERFORMANCE_WINDOW);
         Overview o = new Overview(now, jobs, q, jobStats.performance(since), time.minutesPerClosedJob(since));
         latest.set(o);

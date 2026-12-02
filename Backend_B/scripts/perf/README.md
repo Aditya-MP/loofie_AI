@@ -17,6 +17,7 @@ Measure before optimising. These load a realistic data set and measure the hot q
 | `CreatorLoadTest.java` + `FakeBackendA.java` | F1 round C: passport reads, and the Instagram status poll through Backend B against a fake Backend A called directly (start `FakeBackendA.java` on :8100 and the app with `AI_FEEDBACK_URL=http://localhost:8100 AI_FEEDBACK_API_KEY=perf-key`). Use fresh creators for each measured run: a poll changes her status once. |
 | `deletion-seed.sql` + `DeletionLoadTest.java` | F1 round C part 2: creators with 20 sessions and 3 screenshots, deleted through the ops endpoint (dev headers, OPS_LEAD). Run `creator-seed.sql` first. Gate p95 <= 200 ms, all 204. |
 | `AuthLoadTest.java` | F1: what login adds per request (same endpoint, dev headers vs session cookies) and OTP send / verify / signup. Reads codes from the app log (fake sender). Run the app with the per-IP OTP limits raised, since all load comes from one IP. |
+| `adrights-seed.sql` + `adrights-explain.sql` + `AdRightsLoadTest.java` | F13: 500,000 licences on top of `load-data.sql` (1-2 min), plans for every F13 query and sweep step (sweeps run in a rolled-back transaction), and the creator / brand / ops screens, code paste, audited reveal and extension request under load. Export running licences first: `SELECT job_id, creator_id, brand_org_id FROM core_test.job_ad_rights WHERE ends_at > now() + interval '10 days' AND code_wiped_at IS NULL ORDER BY random() LIMIT 12000` (`-At -F,`); run `java scripts/perf/AdRightsLoadTest.java 100 3000 1000 licences.csv`. |
 
 ```bash
 PSQL="/c/Program Files/PostgreSQL/18/bin/psql.exe"
@@ -67,6 +68,7 @@ creator 90, ops 93, auth 94, swap 95, AuthLoadTest signups 96, e2e 97/98.
 | `AuthLoadTest` 500 rps; OTP 50 rps × 1,500 | login adds 0 ms; send 5, verify 4, signup 5 ms | PASS |
 | `CreatorLoadTest` 300 rps reads; 100 rps polls | read p95 1 ms; poll adds 3 ms | PASS |
 | `DeletionLoadTest` 2 × 600 at 20/s | p95 10 ms, all 204; 0 live sessions left | PASS |
+| `AdRightsLoadTest` 100 rps × 3,000 (2026-12-02, F13) | reads p95 2-11 ms (creator list 11), paste 4, reveal 2, extension 4 ms; baseline p95 3 ms first | PASS |
 
 Still laptop numbers (one machine for everything): the real gate is on production-like hosting.
 

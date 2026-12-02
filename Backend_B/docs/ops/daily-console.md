@@ -10,7 +10,8 @@ the calls behind them.
 - **jobs**: jobs per state, and per clock the jobs whose deadline has passed (`ACCEPT`, `SHIP`, `ISSUE_RESPONSE`,
   `PRODUCTION`, `REVIEW`, `DISPUTE_REVIEW`, `REPLACEMENT`).
 - **queues**: profiles to review, screenshots to check, disputes (and overdue ones), jobs waiting for a creator, open
-  swap offers, refund requests, payout holds, events Backend A refused for good.
+  swap offers, refund requests, payout holds, events Backend A refused for good, partnership ad codes overdue (F13).
+
 - **last30Days**: disputes decided, the share decided within the 2-working-day promise, replacements found and the
   median days it took; ops minutes per closed job.
 
@@ -23,6 +24,7 @@ Then work the queues:
 | Disputes, jobs without a creator | `docs/ops/resolving-a-dispute.md` |
 | Refund requests | `GET /api/core/ops/refund-requests` |
 | Payouts | below |
+| Missing partnership ad codes (F13) | `docs/ops/ad-codes.md` |
 
 ## Finding a creator
 

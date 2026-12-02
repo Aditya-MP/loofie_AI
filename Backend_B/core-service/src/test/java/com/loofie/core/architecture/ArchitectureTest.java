@@ -74,6 +74,13 @@ class ArchitectureTest {
             .should().dependOnClassesThat().resideInAPackage("com.loofie.core.draft.infra..")
             .because("the job engine asks DraftGate; other features use the draft app services");
 
+    /** F13: ad rights and codes are reached through AdRightsService only. */
+    @ArchTest
+    static final ArchRule noCrossFeatureAdRightsRepositoryAccess = noClasses()
+            .that().resideOutsideOfPackage("com.loofie.core.adrights..")
+            .should().dependOnClassesThat().resideInAPackage("com.loofie.core.adrights.infra..")
+            .because("other features use AdRightsService; the code never leaves it unaudited");
+
     /** Layers point one way: api -> app -> domain, and infra serves app. Never backwards. */
     @ArchTest
     static final ArchRule infraDoesNotDependOnUpperLayers = noClasses()

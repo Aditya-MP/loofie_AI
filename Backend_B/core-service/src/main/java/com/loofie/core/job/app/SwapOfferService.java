@@ -57,10 +57,13 @@ public class SwapOfferService {
     private final NotificationService notifications;
     private final Clock clock;
     private final ScreenReadFence fence;
+    private final com.loofie.core.job.domain.DraftGate drafts;
 
     public SwapOfferService(JobRepository jobs, AssignmentRepository assignments, SwapOfferRepository offers,
                             CreatorRoster roster, JobFacts facts, JobTransitionService engine,
-                            NotificationService notifications, Clock clock, ScreenReadFence fence) {
+                            NotificationService notifications, Clock clock, ScreenReadFence fence,
+                            com.loofie.core.job.domain.DraftGate drafts) {
+        this.drafts = drafts;
         this.fence = fence;
         this.jobs = jobs;
         this.assignments = assignments;
@@ -99,6 +102,11 @@ public class SwapOfferService {
                 "This creator cannot be booked (profile incomplete, paused, blocked or account not active)"));
         if (card.ratePerReelRupees() == null) {
             throw new TransitionGuardException("This creator has no rate on her profile");
+        }
+        if (!Boolean.TRUE.equals(card.partnershipAds()) && drafts.briefIncludesAdRights(jobId)) {
+            // F13 G6: the brief sold ad rights, so the creator must make a partnership ad code after approval.
+            throw new TransitionGuardException("This job includes ad rights and this creator does not do partnership "
+                    + "ads (her profile); offer someone who does");
         }
         if (card.ratePerReelRupees() * 100L > job.getCreatorFeePaise()) {
             throw new TransitionGuardException("This creator's rate (Rs " + card.ratePerReelRupees() + ") is above the "

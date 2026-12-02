@@ -174,6 +174,13 @@ public class DraftRepository {
                 .param("del", ts(deleteAfter)).param("at", ts(at)).param("job", jobId).update();
     }
 
+    /** F13: an extended licence keeps the delivered videos at least until {@code until} (never shortens it). */
+    public void keepUntil(UUID jobId, Instant until) {
+        jdbc.sql("UPDATE job_drafts SET delete_after = GREATEST(delete_after, :until), updated_at = now() "
+                        + "WHERE job_id = :job AND status IN ('READY', 'SUPERSEDED')")
+                .param("until", ts(until)).param("job", jobId).update();
+    }
+
     public Optional<Instant> approvedAt(UUID jobId) {
         return jdbc.sql("SELECT approved_at FROM job_drafts WHERE job_id = :job AND approved_at IS NOT NULL "
                         + "ORDER BY approved_at DESC LIMIT 1")

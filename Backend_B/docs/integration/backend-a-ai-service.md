@@ -159,3 +159,24 @@ Leave PostgreSQL 14 running if Aditya's service is run locally.
   the checklist items (`key`, `label`: hook, each must-say point, CTA / code, disclosure), `min_seconds`,
   `max_seconds`, and `ad_rights_days`. Until then ops enters it (`PUT /api/core/ops/jobs/{id}/brief`) or the defaults
   apply (5 standard items, 15-90 s, 90 days).
+
+## F13 additions (2026-12-02): ad codes, ad rights, rights extensions
+
+Three new event types go into the outbox. **Your relay currently skips them** (the mapper only forwards types in the
+contract), so nothing reaches `/ai/feedback` until you add them. Asks (FLOW.md "Changing the contract": schema,
+example and contract test first):
+
+| Our event | Proposed `/ai/feedback` type (docs' names) | Payload (no personal data, never the code) |
+|---|---|---|
+| `AdCodeSaved` | `partnership_code_saved` | `creatorId`, `jobId`, `replaced`, `onTime` (pasted within 2 working days of approval), `byOps` |
+| `AdRightsExtensionRequested` | (for your F4 checkout, not the track record) | `jobId`, `creatorId`, `extensionId`, `days`, `creatorSharePaise`, `loofieFeePaise` |
+| `AdRightsExtended` | `rights_extended` | same + `endsAt` |
+
+- **F4 checkout (G-B10):** the brand admin asks for an extension in Backend B (`POST /api/core/brand/jobs/{id}/ad-rights/extensions`,
+  `Idempotency-Key` required). Your checkout invoices `creatorSharePaise + loofieFeePaise + GST`; when it is paid we
+  need the payment fact for `extensionId` (same channel as order payments, still to be agreed). An unpaid request
+  expires when the licence ends; a payment after that is refused (refund it).
+- **`ad_rights_days` in the brief copy (D1 ask above) now matters more:** it decides whether a code is asked for at
+  all. A brief without it = no ad rights, no code.
+- **Matching:** a creator whose profile says "no partnership ads" is refused for swap offers on a job with ad rights.
+  Please apply the same filter in your shortlist for briefs that include ad rights.
