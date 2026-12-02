@@ -9,7 +9,7 @@ import java.time.Instant;
  *
  * <p>Creator-side clocks are calendar hours (creators often shoot on Sundays). The brand's shipping
  * clock counts working days via {@link WorkingCalendar}.
- * TODO(open-q): review clock in working days needs founder sign-off; it stays 120 calendar hours.
+ * Review clock: 120 calendar hours, decided 2026-12-03 (Foundation v2 correction 12: one rule for production and review).
  * TODO(open-q): the 48h tracking window and 7-day missing rule are calendar time until confirmed.
  */
 public final class JobDeadlines {

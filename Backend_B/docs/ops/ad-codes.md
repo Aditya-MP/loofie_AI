@@ -54,8 +54,10 @@ An unpaid request expires when the licence ends; a payment that arrives after th
 A running licence keeps its code until the end (the brand paid for it), then the code is removed at once instead of 30
 days later. No extension can be asked for any more.
 
-## Not decided yet (founders)
+## How the creator makes a code (decided 2026-12-03)
 
-Instagram makes a code from a **post on the creator's own account** (it may be hidden or archived afterwards). Whether
-creators post the video (then hide it) or the brand uses Instagram's account-level permission instead is open
-(F13 plan decision 9). Until it is decided, do not promise brands a timeline for codes beyond the 2 working days.
+Instagram makes a code from a **post on the creator's own account**. The standard: she posts the video, makes the
+code, then archives the post. If she cannot make a code (no Creator or Business account), the brand may use
+Instagram's account-level permission instead: then remind her to revoke it when the licence ends, because that
+permission covers her whole handle, not one video. Until the real test is done (open ask #48: does the code work
+after archiving, does it last 60 or 180 days?), do not promise brands a timeline beyond the 2 working days.

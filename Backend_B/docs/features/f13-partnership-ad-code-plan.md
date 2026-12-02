@@ -1,6 +1,6 @@
 # F13 Partnership ad code and ad rights: plan
 
-Status: **approved 2026-12-02 as recommended (decisions 1, 3-6, 8, 10; 2 and 7 settled by the docs); built and tested, results in section 8. Decision 9 (post vs account-level permission) stays with the founders.**
+Status: **approved 2026-12-02 as recommended (decisions 1, 3-6, 8, 10; 2 and 7 settled by the docs); built and tested, results in section 8. Decision 9 decided 2026-12-03: post and hide (account-level permission only as a fallback).**
 
 Source: the updated Foundation v2 (2 Dec, Feature 13 + its gap-fix lines) and `Loofie_User_Journeys.md` (G-B10,
 G-C9), which Rishabh made the source of truth on 2026-12-02. Their gap fixes are in scope, not optional.
@@ -104,10 +104,11 @@ Backend B builds the APIs, storage, reminders and audit; the illustrated guide a
 10. **Extension price:** the docs suggest 30% of the creator's rate per 30 days [TEST], creator share "like any job".
     Recommended: price rule as a setting (not hard-coded) so the pilot can change it; Loofie's 15% fee on top as for jobs.
 8. **G6 swap guard:** refuse offers to "no partnership ads" creators on ad-rights jobs (recommended) — or warn only.
-9. **G1 is a founder question, not a blocker for this build:** must creators post (and hide) the video on Instagram
-   to make a code, or do we use account-level permission? Backend B stores a code either way; if account-level
-   permission wins, T3's paste becomes a "permission accepted" tick (small change). Needs one real test with a
-   Creator account before the guide is written.
+9. **Decided 2026-12-03: post and hide is the standard.** The creator posts the video, makes the code and archives
+   the post (one video, one licence, one end date). Account-level permission only as a fallback for a creator who
+   cannot make a code; the end-of-licence notice then tells her to revoke it. Still needs one real test with a
+   Creator account (does the code work after archiving; 60 or 180 days?) before the guide is written; the "post then
+   archive" step goes into the creator terms and the booking screen.
 
 ## 7. Will stay open (who unblocks)
 
@@ -202,8 +203,8 @@ hosting (open ask #8).
 
 ### Still open (who unblocks)
 
-- **Founders:** decision 9 (post and hide vs account-level permission), after one real test with a Creator account
-  (open asks #48, #49). The review window (5 working days vs 120 h, #22) is separate and still open.
+- **Founders / ops:** decision 9 is decided (post and hide, 2026-12-03); still one real test with a Creator account
+  (open ask #48: does the code work after archiving, 60 or 180 days?). The review window is decided too: 120 hours (#22).
 - **Aditya:** event contract, extension payment fact from F4, shortlist filter (#50).
 - **Lawyer:** what the end of a licence obliges the brand to do; extension terms (#51).
 - **F8 (CA tax model):** paying the creator's share of paid extensions (#52).
